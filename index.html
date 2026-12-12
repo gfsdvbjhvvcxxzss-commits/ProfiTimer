@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Streak Tracker</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --card: #161a23;
+      --card-border: rgba(255, 255, 255, 0.07);
+      --text: #f3f5f8;
+      --muted: #7c8599;
+      --green-bg: rgba(34, 197, 94, 0.16);
+      --green-border: rgba(34, 197, 94, 0.55);
+      --green-text: #4ade80;
+      --red-bg: rgba(239, 68, 68, 0.18);
+      --red-border: rgba(239, 68, 68, 0.65);
+      --red-text: #f87171;
+      --empty-bg: rgba(255, 255, 255, 0.02);
+      --accent: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% -20%, #1d2436 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 18px 16px 28px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Верхний блок таймера */
+    .timer-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 24px 16px 20px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .timer-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 20%;
+      right: 20%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #4ade80, transparent);
+      opacity: 0.7;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--green-text);
+      background: rgba(34, 197, 94, 0.1);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .timer-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .time-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 12px 4px;
+    }
+
+    .time-val {
+      font-size: 28px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: #ffffff;
+    }
+
+    .time-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Кнопка сброса */
+    .reset-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.2), rgba(239, 68, 68, 0.1));
+      color: #fca5a5;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .reset-btn:active {
+      transform: scale(0.97);
+    }
+
+    .reset-btn.confirming {
+      background: #ef4444;
+      border-color: #ef4444;
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+    }
+
+    /* Блок календаря */
+    .calendar-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 18px 16px 20px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    .month-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .nav-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.12s;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .month-title {
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: capitalize;
+      letter-spacing: 0.01em;
+    }
+
+    /* Сетка из 31 квадрата */
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+
+    /* Пустые слоты до 31 */
+    .day-cell.empty {
+      background: var(--empty-bg);
+      border: 1px dashed rgba(255, 255, 255, 0.04);
+    }
+
+    /* Зеленый день (без сброса) */
+    .day-cell.green {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green-text);
+      box-shadow: inset 0 0 12px rgba(34, 197, 94, 0.12);
+    }
+
+    /* Красный день (был сброс) */
+    .day-cell.red {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red-text);
+      box-shadow: inset 0 0 12px rgba(239, 68, 68, 0.18);
+    }
+
+    /* Подсветка сегодняшнего числа */
+    .day-cell.today {
+      outline: 2px solid #ffffff;
+      outline-offset: -2px;
+    }
+
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .legend-dot.green {
+      background: var(--green-text);
+    }
+
+    .legend-dot.red {
+      background: var(--red-text);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Таймер -->
+    <div class="timer-card">
+      <div class="status-badge">
+        <span class="pulse-dot"></span>
+        <span>Активный отсчёт</span>
+      </div>
+
+      <div class="timer-grid">
+        <div class="time-box">
+          <div class="time-val" id="days">0</div>
+          <div class="time-label">Дней</div>
+        </div>
+        <div class="time-box">
+          <div class="time-val" id="hours">00</div>
+          <div class="time-label">Часов</div>
+        </div>
+        <div class="time-box">
+          <div class="time-val" id="minutes">00</div>
+          <div class="time-label">Минут</div>
+        </div>
+        <div class="time-box">
+          <div class="time-val" id="seconds">00</div>
+          <div class="time-label">Секунд</div>
+        </div>
+      </div>
+
+      <button class="reset-btn" id="resetBtn">Сбросить таймер</button>
+    </div>
+
+    <!-- Календарь на 31 квадратик -->
+    <div class="calendar-card">
+      <div class="month-header">
+        <button class="nav-btn" id="prevMonth" aria-label="Назад">&lt;</button>
+        <div class="month-title" id="monthTitle">Декабрь 2026</div>
+        <button class="nav-btn" id="nextMonth" aria-label="Вперёд">&gt;</button>
+      </div>
+
+      <div class="days-grid" id="daysGrid"></div>
+
+      <div class="legend">
+        <div class="legend-item">
+          <span class="legend-dot green"></span>
+          <span>Без сброса</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot red"></span>
+          <span>Был сброс</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Инициализация Telegram Web App
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor('#0d0f14');
+      tg.setBackgroundColor('#0d0f14');
+    }
+
+    const STORAGE_KEY = 'tg_eternal_tracker_v1';
+
+    const MONTHS_RU = [
+      'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+      'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
+    ];
+
+    function getDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getStartOfDayTimestamp(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    }
+
+    // Загрузка или первичная инициализация состояния
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch (e) {}
+      }
+      const now = Date.now();
+      const initial = {
+        startTime: now,
+        firstTrackDate: getStartOfDayTimestamp(new Date(now)),
+        resets: {} // формат { "YYYY-MM-DD": true }
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    let state = loadState();
+
+    // Текущий отображаемый в календаре месяц и год
+    const nowInit = new Date();
+    let viewYear = nowInit.getFullYear();
+    let viewMonth = nowInit.getMonth();
+    let lastRenderedDateKey = getDateKey(nowInit);
+
+    // Элементы DOM
+    const daysEl = document.getElementById('days');
+    const hoursEl = document.getElementById('hours');
+    const minutesEl = document.getElementById('minutes');
+    const secondsEl = document.getElementById('seconds');
+    const resetBtn = document.getElementById('resetBtn');
+    const monthTitleEl = document.getElementById('monthTitle');
+    const daysGridEl = document.getElementById('daysGrid');
+    const prevMonthBtn = document.getElementById('prevMonth');
+    const nextMonthBtn = document.getElementById('nextMonth');
+
+    // Обновление таймера каждую секунду на основе разницы timestamp
+    function updateTimer() {
+      const now = Date.now();
+      const diff = Math.max(0, now - state.startTime);
+
+      const totalSeconds = Math.floor(diff / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      daysEl.textContent = days;
+      hoursEl.textContent = String(hours).padStart(2, '0');
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+
+      // Если наступил новый день или новый месяц прямо во время работы приложения
+      const currentDate = new Date(now);
+      const currentKey = getDateKey(currentDate);
+      if (currentKey !== lastRenderedDateKey) {
+        const prevDateObj = new Date(lastRenderedDateKey);
+        // Если сменился месяц — переключаем календарь на новый месяц
+        if (
+          prevDateObj.getMonth() !== currentDate.getMonth() ||
+          prevDateObj.getFullYear() !== currentDate.getFullYear()
+        ) {
+          viewYear = currentDate.getFullYear();
+          viewMonth = currentDate.getMonth();
+        }
+        lastRenderedDateKey = currentKey;
+        renderCalendar();
+      }
+    }
+
+    // Отрисовка 31 квадратика
+    function renderCalendar() {
+      monthTitleEl.textContent = `${MONTHS_RU[viewMonth]} ${viewYear}`;
+      daysGridEl.innerHTML = '';
+
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const today = new Date();
+      const todayStart = getStartOfDayTimestamp(today);
+      const todayKey = getDateKey(today);
+
+      for (let i = 1; i <= 31; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'day-cell';
+
+        // Если в месяце меньше 31 дня (например, 28, 29 или 30) — оставляем пустым
+        if (i > daysInMonth) {
+          cell.classList.add('empty');
+          daysGridEl.appendChild(cell);
+          continue;
+        }
+
+        cell.textContent = i;
+
+        const cellDate = new Date(viewYear, viewMonth, i);
+        const cellStart = getStartOfDayTimestamp(cellDate);
+        const cellKey = getDateKey(cellDate);
+
+        if (cellKey === todayKey) {
+          cell.classList.add('today');
+        }
+
+        if (state.resets[cellKey]) {
+          // В этот день был нажат сброс -> красный
+          cell.classList.add('red');
+        } else if (cellStart >= state.firstTrackDate && cellStart <= todayStart) {
+          // День уже наступил/прошёл с момента запуска трекера и сброса не было -> зелёный
+          cell.classList.add('green');
+        }
+
+        daysGridEl.appendChild(cell);
+      }
+    }
+
+    // Подтверждение сброса в два нажатия, чтобы не сбить случайно
+    let confirmTimeout = null;
+    let isConfirming = false;
+
+    resetBtn.addEventListener('click', () => {
+      if (!isConfirming) {
+        isConfirming = true;
+        resetBtn.classList.add('confirming');
+        resetBtn.textContent = 'Нажми ещё раз для сброса';
+        tg?.HapticFeedback?.impactOccurred('light');
+
+        confirmTimeout = setTimeout(() => {
+          isConfirming = false;
+          resetBtn.classList.remove('confirming');
+          resetBtn.textContent = 'Сбросить таймер';
+        }, 3000);
+        return;
+      }
+
+      // Выполняем сброс
+      clearTimeout(confirmTimeout);
+      isConfirming = false;
+      resetBtn.classList.remove('confirming');
+      resetBtn.textContent = 'Сбросить таймер';
+
+      const now = new Date();
+      const todayKey = getDateKey(now);
+
+      state.startTime = now.getTime();
+      state.resets[todayKey] = true;
+      saveState();
+
+      // Переключаем вид на текущий месяц, чтобы сразу видеть красный квадрат
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+
+      tg?.HapticFeedback?.notificationOccurred('warning');
+      updateTimer();
+      renderCalendar();
+    });
+
+    // Переключение месяцев < и >
+    prevMonthBtn.addEventListener('click', () => {
+      viewMonth--;
+      if (viewMonth < 0) {
+        viewMonth = 11;
+        viewYear--;
+      }
+      tg?.HapticFeedback?.selectionChanged();
+      renderCalendar();
+    });
+
+    nextMonthBtn.addEventListener('click', () => {
+      viewMonth++;
+      if (viewMonth > 11) {
+        viewMonth = 0;
+        viewYear++;
+      }
+      tg?.HapticFeedback?.selectionChanged();
+      renderCalendar();
+    });
+
+    // Запуск
+    renderCalendar();
+    updateTimer();
+    setInterval(updateTimer, 250);
+  </script>
+</body>
+</html>
